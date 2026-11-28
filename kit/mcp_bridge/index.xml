@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package version="1710">
+	<kit name="mcp_bridge" restart="YES">
+		<source target="mcp_bridge/Configs/mcp_bridge_cmdhelp.cfg">Configs/mcp_bridge_cmdhelp.cfg</source>
+		<source target="mcp_bridge/Configs/mcp_bridge_icons.cfg">Configs/mcp_bridge_icons.cfg</source>
+		<source target="mcp_bridge/Configs/mcp_bridge_menu.cfg">Configs/mcp_bridge_menu.cfg</source>
+		<source target="mcp_bridge/Scripts/lxserv/mcp_bridge_cmds.py">Scripts/lxserv/mcp_bridge_cmds.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/__init__.py">Scripts/python_modules/mcpbridge/__init__.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/authtoken.py">Scripts/python_modules/mcpbridge/authtoken.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/channels.py">Scripts/python_modules/mcpbridge/channels.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/dispatch.py">Scripts/python_modules/mcpbridge/dispatch.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/errors.py">Scripts/python_modules/mcpbridge/errors.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/filters_table.py">Scripts/python_modules/mcpbridge/filters_table.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/forensics.py">Scripts/python_modules/mcpbridge/forensics.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/helpers.py">Scripts/python_modules/mcpbridge/helpers.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/instances.py">Scripts/python_modules/mcpbridge/instances.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/netserver.py">Scripts/python_modules/mcpbridge/netserver.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/ops_app.py">Scripts/python_modules/mcpbridge/ops_app.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/ops_command.py">Scripts/python_modules/mcpbridge/ops_command.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/ops_exec.py">Scripts/python_modules/mcpbridge/ops_exec.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/ops_scene.py">Scripts/python_modules/mcpbridge/ops_scene.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/protocol.py">Scripts/python_modules/mcpbridge/protocol.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/pump.py">Scripts/python_modules/mcpbridge/pump.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/runtime.py">Scripts/python_modules/mcpbridge/runtime.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/settings.py">Scripts/python_modules/mcpbridge/settings.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/steps.py">Scripts/python_modules/mcpbridge/steps.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/undo.py">Scripts/python_modules/mcpbridge/undo.py</source>
+		<source target="mcp_bridge/Scripts/python_modules/mcpbridge/walker.py">Scripts/python_modules/mcpbridge/walker.py</source>
+		<source target="mcp_bridge/docs/index.html">docs/index.html</source>
+		<source target="mcp_bridge/images/icons_20.png">images/icons_20.png</source>
+		<source target="mcp_bridge/images/icons_32.png">images/icons_32.png</source>
+		<source target="mcp_bridge/index.cfg">index.cfg</source>
+	</kit>
+	<message button="OK">Modo MCP bridge installed.
+
+Start it with the command:  mcpBridge.start
+Check it with:              mcpBridge.status
+
+If status reports pump=manual, bind mcpBridge.pump to a key or form button -- queued requests only run when it fires.</message>
+</package>

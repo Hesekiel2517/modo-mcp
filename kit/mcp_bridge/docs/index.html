@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MCP Bridge for Modo</title>
+<style>
+:root {
+  --paper: #eef0f2;
+  --surface: #ffffff;
+  --ink: #1f2328;
+  --muted: #59616a;
+  --line: #d3d8dd;
+  --accent: #a8650a;
+  --accent-soft: #fbefd9;
+  --warn-bg: #fdf3e3;
+  --warn-line: #e8a33c;
+  --x: #d9534f; --y: #4fae4f; --z: #4a8fd9;
+  /* The popover replica is Modo UI, so it stays dark in both themes. */
+  --m-bg: #3b3e42; --m-row: #474a4f; --m-ink: #e4e6e8; --m-dim: #a3a9af;
+  --m-line: #2c2e31; --m-sel: #e8a33c;
+  --display: "DIN Alternate", "Bahnschrift", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --text: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #26282b; --surface: #2f3236; --ink: #e7e9ec; --muted: #a9b0b7;
+    --line: #43474c; --accent: #f0b257; --accent-soft: #3d3426;
+    --warn-bg: #3a3122; --warn-line: #c98a2a;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #26282b; --surface: #2f3236; --ink: #e7e9ec; --muted: #a9b0b7;
+  --line: #43474c; --accent: #f0b257; --accent-soft: #3d3426;
+  --warn-bg: #3a3122; --warn-line: #c98a2a;
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 1.5rem); }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.6 var(--text); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--m-sel); outline-offset: 2px; }
+code, pre, kbd { font-family: var(--code); font-size: 0.88em; }
+code { background: var(--accent-soft); padding: 0.08em 0.35em; border-radius: 3px; }
+pre {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 0.9rem 1rem; overflow-x: auto; line-height: 1.5;
+}
+pre code { background: none; padding: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.15; letter-spacing: 0.005em; }
+h2 { font-size: 1.75rem; margin: 3.5rem 0 1rem; }
+h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+p, li { max-width: 68ch; }
+
+/* ---------- layout ---------- */
+.page {
+  display: grid; grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 3rem; max-width: 74rem; margin: 0 auto; padding: 0 2rem 5rem;
+}
+nav.toc {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem);
+  align-self: start; padding-top: 2.4rem; font-size: 0.92rem;
+}
+nav.toc .brand { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 1.5rem; }
+nav.toc .brand span { font-family: var(--display); font-size: 1.05rem; font-weight: 600; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+nav.toc a {
+  display: block; padding: 0.28rem 0 0.28rem 0.9rem; margin-left: -1px;
+  color: var(--muted); text-decoration: none; border-left: 2px solid transparent;
+}
+nav.toc a:hover { color: var(--ink); border-left-color: var(--accent); }
+nav.toc .version { margin-top: 1.5rem; color: var(--muted); font-size: 0.82rem; }
+main { min-width: 0; }
+
+/* ---------- hero ---------- */
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 2.5rem;
+  align-items: start; padding-top: 2.4rem;
+}
+.hero h1 { font-size: clamp(2.3rem, 4.2vw, 3.4rem); margin: 0 0 1rem; }
+.hero .lede { font-size: 1.18rem; color: var(--ink); margin: 0 0 1rem; }
+.hero .explain {
+  margin-top: 0.9rem; min-height: 8.6rem; padding: 0.9rem 1rem;
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--m-sel);
+  border-radius: 0 4px 4px 0; font-size: 0.95rem;
+}
+.hero .explain strong { display: block; font-family: var(--display); font-size: 1.05rem; margin-bottom: 0.25rem; }
+.hero .explain p { margin: 0; color: var(--muted); }
+.hero .hint { color: var(--muted); font-size: 0.9rem; }
+
+/* ---------- popover replica ---------- */
+.modo {
+  background: var(--m-bg); color: var(--m-ink); border-radius: 6px;
+  border: 1px solid var(--m-line); box-shadow: 0 14px 34px rgba(20, 22, 25, 0.28);
+  font: 13px/1.3 var(--text); user-select: none; overflow: hidden;
+}
+.modo .bar {
+  display: flex; align-items: center; justify-content: flex-start; gap: 0.3rem;
+  background: #2f3134; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--m-line);
+  color: var(--m-dim); font-size: 12px;
+}
+.modo .bar .kits { margin-right: 0.3rem; color: var(--m-ink); }
+.modo .bar button { padding: 0.18rem 0.45rem; font-size: 12px; }
+.modo .bar .mcp {
+  display: flex; align-items: center; gap: 0.35rem; height: 1.6rem; padding: 0 0.5rem;
+  background: #4a4d51; border-color: #55595e; color: var(--m-ink);
+}
+.modo .bar .mcp.on { background: var(--m-sel); border-color: var(--m-sel); color: #1d1f21; }
+.modo .bar .mcp:hover, .modo .bar .mcp:focus-visible, .modo .bar .mcp.is-active {
+  box-shadow: 0 0 0 2px #fff4;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.modo .panel { padding: 0.5rem; }
+.modo .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 0.45rem; }
+.modo button {
+  font: inherit; color: var(--m-ink); background: var(--m-row); border: 1px solid #55595e;
+  border-radius: 3px; padding: 0.42rem 0.3rem; cursor: pointer; text-align: center;
+}
+.modo .row {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%;
+  text-align: left; border-color: transparent; background: transparent; padding: 0.38rem 0.45rem;
+}
+.modo button:hover, .modo button:focus-visible, .modo button.is-active {
+  background: var(--m-sel); color: #1d1f21; border-color: var(--m-sel); outline: none;
+}
+.modo .div {
+  display: flex; align-items: center; gap: 0.5rem; color: var(--m-dim);
+  font-size: 12px; margin: 0.55rem 0.2rem 0.2rem;
+}
+.modo .div::after { content: ""; flex: 1; border-top: 1px solid #5b5f64; }
+.modo .box {
+  width: 0.85rem; height: 0.85rem; flex: none; border-radius: 2px;
+  border: 1px solid #8a9096; display: grid; place-items: center; font-size: 10px; line-height: 1;
+}
+.modo .box.on::before { content: "\2713"; }
+.modo .dot { width: 0.85rem; flex: none; }
+
+/* ---------- content blocks ---------- */
+.callout {
+  background: var(--warn-bg); border-left: 3px solid var(--warn-line);
+  padding: 1rem 1.2rem; border-radius: 0 4px 4px 0; margin: 1.2rem 0;
+}
+.callout p:first-child { margin-top: 0; }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.5rem 0; }
+ol.steps > li {
+  counter-increment: step; position: relative; padding-left: 3.2rem; margin-bottom: 2rem; max-width: none;
+}
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: -0.1rem;
+  font-family: var(--display); font-size: 1.6rem; font-weight: 600; color: var(--accent); line-height: 1;
+  width: 2.2rem; text-align: right;
+}
+ol.steps h3 { margin-top: 0; }
+
+/* Modo-form style rows: label column, value column. */
+.form { border-top: 1px solid var(--line); margin: 1rem 0 1.5rem; }
+.form .r {
+  display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr);
+  gap: 1.2rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line);
+}
+.form .r > :first-child { text-align: right; color: var(--muted); font-size: 0.93rem; padding-top: 0.08rem; }
+.form .r > :first-child code { color: var(--ink); }
+.form .r > :last-child { max-width: 62ch; }
+.form .r p { margin: 0; }
+
+details {
+  border-bottom: 1px solid var(--line); padding: 0.15rem 0;
+}
+details:first-of-type { border-top: 1px solid var(--line); }
+summary {
+  cursor: pointer; list-style: none; padding: 0.75rem 0 0.75rem 1.6rem; position: relative; font-weight: 600;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; position: absolute; left: 0.25rem; top: 1.12rem;
+  border: 0.35rem solid transparent; border-left-color: var(--accent);
+  transition: transform 0.15s ease; transform-origin: 25% 50%;
+}
+details[open] summary::before { transform: rotate(90deg); }
+details > div { padding: 0 0 1rem 1.6rem; }
+details > div p:first-child { margin-top: 0; }
+
+footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+footer p { margin: 0.35rem 0; }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero .modo-wrap { max-width: 22rem; }
+}
+@media (max-width: 760px) {
+  .page { grid-template-columns: 1fr; gap: 0; padding: 0 1.1rem 4rem; }
+  nav.toc { position: static; padding-top: 1.2rem; }
+  nav.toc ol { display: flex; flex-wrap: wrap; border-left: 0; gap: 0.2rem 0.9rem; }
+  nav.toc a { padding: 0.15rem 0; border-left: 0; }
+  .form .r { grid-template-columns: 1fr; gap: 0.2rem; }
+  .form .r > :first-child { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  summary::before { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+<nav class="toc" aria-label="Contents">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <line x1="6" y1="20" x2="22" y2="20" stroke="var(--x)" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="6" y1="20" x2="6" y2="4" stroke="var(--y)" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="6" y1="20" x2="15" y2="12" stroke="var(--z)" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="6" cy="20" r="2.2" fill="var(--ink)"/>
+    </svg>
+    <span>MCP Bridge</span>
+  </div>
+  <ol>
+    <li><a href="#safety">Before you start</a></li>
+    <li><a href="#setup">Setup</a></li>
+    <li><a href="#menu">The menu</a></li>
+    <li><a href="#working">Working with the assistant</a></li>
+    <li><a href="#abilities">What the assistant can do</a></li>
+    <li><a href="#settings">Settings</a></li>
+    <li><a href="#issues">Known issues</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+    <li><a href="#commands">Commands</a></li>
+    <li><a href="#files">Files and privacy</a></li>
+    <li><a href="#about">About</a></li>
+  </ol>
+  <p class="version">Version 0.5.0, tested on Modo 17.1</p>
+</nav>
+
+<main>
+
+<section class="hero" aria-labelledby="title">
+  <div>
+    <h1 id="title">MCP Bridge for Modo</h1>
+    <p class="lede">Lets an AI assistant work inside Modo: read your scene and shader tree, run commands and Python, build geometry, and check the result in the viewport.</p>
+    <p>It works with any assistant that speaks the Model Context Protocol, such as Claude Desktop or LM Studio. Modo's API is barely known to language models, so the bridge lets the assistant look up the real signature of every command and tool while it works, instead of guessing.</p>
+  </div>
+
+  <div class="modo-wrap">
+    <div class="modo" role="group" aria-label="Replica of the MCP Bridge menu in Modo">
+      <div class="bar">
+        <button type="button" class="mcp on" data-t="MCP" data-d="The kit's one button, at the start of Modo's top toolbar. It is orange while the bridge runs and grey when it is stopped. Click it to open the menu below.">MCP</button>
+        <span class="kits" aria-hidden="true">&#9888; Experimental Features</span>
+      </div>
+      <div class="panel">
+        <div class="buttons">
+          <button type="button" data-t="Start" data-d="Starts the bridge, so an assistant can connect. The event log confirms with 'ready', the port and the pump mode.">Start</button>
+          <button type="button" data-t="Stop" data-d="Stops the bridge. A connected assistant loses access immediately.">Stop</button>
+          <button type="button" data-t="Status" data-d="Writes the bridge state to the event log: port, pump mode, waiting requests, the token, and the last operation.">Status</button>
+        </div>
+        <div class="div">Bridge</div>
+        <button type="button" class="row" data-t="Bridge Running" data-d="Shows at a glance whether the bridge runs, and starts or stops it with one click."><span class="box on"></span>Bridge Running</button>
+        <button type="button" class="row" data-t="Announce Calls in Event Log" data-d="Every request from the assistant appears in the event log as 'mcp > ...', so you can follow along. Remembered across sessions."><span class="box on"></span>Announce Calls in Event Log</button>
+        <button type="button" class="row" data-t="Start with Modo" data-d="Starts the bridge automatically whenever Modo starts. Off by default, because a running bridge accepts requests from your assistant app."><span class="box"></span>Start with Modo</button>
+        <div class="div">Diagnostics</div>
+        <button type="button" class="row" data-t="Show Recent Activity" data-d="Writes the last operations to the event log. After a freeze or crash, the last entry without a result is what was running."><span class="dot"></span>Show Recent Activity</button>
+        <button type="button" class="row" data-t="Process Queue Manually" data-d="Only needed when Status reports pump=manual. Runs requests that are waiting in the queue."><span class="dot"></span>Process Queue Manually</button>
+        <button type="button" class="row" data-t="Open Data Folder" data-d="Opens ~/.modo_mcp, with the access token, the activity log and your settings."><span class="dot"></span>Open Data Folder</button>
+        <button type="button" class="row" data-t="Help" data-d="Opens this page."><span class="dot"></span>Help</button>
+      </div>
+    </div>
+    <div class="explain" id="explain" aria-live="polite">
+      <strong id="explain-title">The menu</strong>
+      <p id="explain-text">The kit adds one button at the start of Modo's top toolbar: MCP, orange while the bridge runs. Clicking it opens this menu. Point at an entry to see what it does.</p>
+    </div>
+    <p class="hint">Everything in the menu is also a command, listed under <a href="#commands">Commands</a>.</p>
+  </div>
+</section>
+
+<section id="safety" aria-labelledby="h-safety">
+  <h2 id="h-safety">Before you start</h2>
+  <div class="callout">
+    <p><strong>The assistant can run code on your computer.</strong> Think of it as handing someone a terminal logged in as you. Python sent through the bridge runs inside Modo with your account's permissions: it can read, change and delete files, use the network and start programs.</p>
+    <ul>
+      <li>Keep tool approval on in your assistant app. Claude Desktop asks before each call; don't choose "always allow" for running code or commands.</li>
+      <li>Read the purpose before you approve. Every request to run code carries one sentence saying what it does, shown first in the approval. If it doesn't match what you asked for, expand the details to see the code, or decline.</li>
+      <li>Be careful with content you didn't make. Text the assistant reads, from a web page to item names in a scene someone sent you, can steer it.</li>
+      <li>Save before a session, or work on a copy.</li>
+      <li>Stop the bridge when you're done.</li>
+    </ul>
+  </div>
+  <p>The bridge only accepts connections from your own computer, and only with an access token that it creates for you. See <a href="#files">Files and privacy</a>.</p>
+</section>
+
+<section id="setup" aria-labelledby="h-setup">
+  <h2 id="h-setup">Setup</h2>
+  <p>Two parts: the kit inside Modo, which you have installed if you're reading this from Modo's menu, and a small server your assistant app starts. You need Modo 17 and Python 3.10 or newer.</p>
+  <ol class="steps">
+    <li>
+      <h3>Install the kit</h3>
+      <p>Drag <code>mcp_bridge.lpk</code> into a Modo viewport, or double-click it, then restart Modo. An <strong>MCP</strong> button appears at the start of the top toolbar.</p>
+    </li>
+    <li>
+      <h3>Install the server</h3>
+      <p>Unpack the download and run this in its folder:</p>
+<pre><code>pip install -e .</code></pre>
+      <p>Use the same Python environment you want the server to run in, for example your conda environment.</p>
+    </li>
+    <li>
+      <h3>Connect your assistant app</h3>
+      <p>In the same terminal:</p>
+<pre><code>modo-mcp setup                    # Claude Desktop
+modo-mcp setup --client lmstudio  # LM Studio
+modo-mcp setup --print            # entry for any other app</code></pre>
+      <p>This adds the bridge to your app's settings with the exact Python path, backs the file up first and leaves your other entries alone. Then quit the app completely (Cmd+Q on macOS; closing the window isn't enough) and open it again.</p>
+    </li>
+    <li>
+      <h3>Start the bridge</h3>
+      <p>In Modo, click <strong>MCP</strong> and choose <strong>Start</strong>. The button turns orange: the bridge is running. Then ask your assistant to run <code>modo_bridge_status</code>. It should report the bridge as reachable.</p>
+    </li>
+  </ol>
+  <h3>Optional: let it learn from your scripts</h3>
+  <p>The assistant gets much better at Modo when it can search real code. Build an index from Modo's bundled Python SDK and your own kits:</p>
+<pre><code>python -m modo_mcp.knowledge.build_index \
+  --scripts "/Applications/Modo17.1v1.app/Contents/Resources/python3kit" \
+  --repo    ~/path/to/your/kits \
+  --out     ~/.modo_mcp/index.json</code></pre>
+  <p>The summary should list a few thousand <code>sdk</code> entries. If it shows 0, the path contains no Modo SDK.</p>
+</section>
+
+<section id="menu" aria-labelledby="h-menu">
+  <h2 id="h-menu">The menu</h2>
+  <p>The <strong>MCP</strong> button at the start of Modo's top toolbar shows the state at a glance: orange while the bridge runs, grey when it's stopped. Click it to open the menu shown at the top of this page.</p>
+  <div class="form">
+    <div class="r"><div>Start, Stop</div><div><p>Start and stop the bridge.</p></div></div>
+    <div class="r"><div>Status</div><div><p>Writes the state to the event log. Look for <code>pump=idle</code>; <code>pump=manual</code> means requests only run when you click Process Queue Manually.</p></div></div>
+    <div class="r"><div>Bridge Running</div><div><p>Checked while the bridge runs. Click to start or stop.</p></div></div>
+    <div class="r"><div>Announce Calls in Event Log</div><div><p>Each request appears in the event log as <code>mcp &gt; run_command: item.create mesh</code>. On by default, and remembered.</p></div></div>
+    <div class="r"><div>Start with Modo</div><div><p>Starts the bridge whenever Modo starts, so you don't have to click Start each time. Off by default; switch it on only if you use an assistant regularly.</p></div></div>
+    <div class="r"><div>Show Recent Activity</div><div><p>Lists the last operations in the event log, including what code or command each one ran.</p></div></div>
+    <div class="r"><div>Process Queue Manually</div><div><p>A fallback for Modo builds where automatic processing isn't available.</p></div></div>
+    <div class="r"><div>Open Data Folder</div><div><p>Opens <code>~/.modo_mcp</code>.</p></div></div>
+  </div>
+</section>
+
+<section id="working" aria-labelledby="h-working">
+  <h2 id="h-working">Working with the assistant</h2>
+  <p>A few habits make a real difference:</p>
+  <ul>
+    <li><strong>Leave Modo alone while it works.</strong> Clicking around changes the selection and the active scene underneath it. Wait for the answer, or stop the task first.</li>
+    <li><strong>Check the result yourself.</strong> An assistant can sound more certain about its work than it should. Look at the viewport and the item list before you accept it.</li>
+    <li><strong>Expect a conversation.</strong> The second or third request usually lands much better than the first. Give sizes, names and how you plan to edit the result afterwards.</li>
+    <li><strong>Ask for many objects in batches.</strong> Hundreds of separate creations in one go are slow and fragile.</li>
+    <li><strong>Ask for standard Modo setups when others will edit the scene.</strong> Something built from generated Python is hard for a colleague to change.</li>
+  </ul>
+  <p>Structured work suits it best: blockouts, layouts, renaming and organising, material and channel edits, anything you can describe with numbers. Judging whether something looks good is still your job.</p>
+</section>
+
+<section id="abilities" aria-labelledby="h-abilities">
+  <h2 id="h-abilities">What the assistant can do</h2>
+  <p>These are the tools the bridge offers. You can limit them under <a href="#settings">Settings</a>.</p>
+  <div class="form">
+    <div class="r"><div>Look at the scene</div><div><p>An overview, the item hierarchy, a single item's channels and item-graph links, the shader tree in layer order, and the current selection.</p></div></div>
+    <div class="r"><div>Find the right command</div><div><p>Searches Modo's own command and tool lists and reads exact signatures, including the attributes of modelling tools such as <code>poly.bevel</code>. Also searches your indexed scripts and a set of verified notes about Modo.</p></div></div>
+    <div class="r"><div>Change things</div><div><p>Runs commands and Python, sets channel values in batches, and saves the scene.</p></div></div>
+    <div class="r"><div>Undo its own work</div><div><p>Every change the assistant makes is one undo step. It can undo its last step, or group several steps and undo them together. A step that fails is undone automatically. It never undoes anything you did: if your own step is on top, it leaves it alone and says so. Your own Cmd+Z works as always.</p></div></div>
+    <div class="r"><div>See and render</div><div><p>Takes a screenshot of the viewport, or of Modo's whole interface (menus, panels, forms) to check a kit's layout, and starts renders. Screenshots wait until Modo has drawn the latest change.</p></div></div>
+    <div class="r"><div>Deal with dialogs</div><div><p>Some dialogs can't be suppressed: Octane's error windows, file pickers, "save changes?", dialogs from other kits. While one is open, Modo and the bridge wait for it. The assistant can read such a dialog from outside Modo (title, text, buttons), tell you what it says, and close it, by default with Cancel. It asks you before pressing anything that discards work. On macOS this needs two one-time permissions under System Settings → Privacy &amp; Security: Accessibility, and under Automation the entry “System Events”. Under Accessibility, add and switch on two programs: the Python that runs the MCP server (the <code>command</code> in your Claude configuration) and <code>/usr/bin/osascript</code>; in the file picker, Cmd+Shift+G opens such hidden folders. The Claude app's own switch is not enough, because Claude starts its servers as separate processes that are responsible for their own permissions. Note that every script run with that Python, and every AppleScript, gets these rights too; a separate Python environment just for the server keeps that narrow.</p></div></div>
+    <div class="r"><div>Restart Modo</div><div><p>Restarts Modo so that changed plug-ins and configs load, then reconnects. It only does this when the bridge starts with Modo, and not while a scene has unsaved changes, unless you agree to discard them.</p></div></div>
+    <div class="r"><div>Work in several Modos at once</div><div><p>Several Modo instances can run side by side, so that several chats can each work in their own. Every Modo with the bridge takes the next free port from 15678 on; your first Modo stays on 15678. A chat takes a free Modo by itself and keeps it while it works; another chat then takes another one. When all are busy, the assistant can start an additional Modo. That one starts with <code>-dbon:noconfig</code>, so it never overwrites your settings when it quits; changes to layouts or preferences made in it are not kept. The assistant never takes a Modo another chat uses without asking you; a chat that has been idle for ten minutes lets go of its Modo. Each Modo needs memory, and Octane may allow only one session per licence. This needs “Start with Modo”.</p></div></div>
+    <div class="r"><div>Diagnose</div><div><p>Reports the bridge state, reads the activity log after a crash, and reads Modo's event log.</p></div></div>
+  </div>
+</section>
+
+<section id="settings" aria-labelledby="h-settings">
+  <h2 id="h-settings">Settings</h2>
+  <p>Set these as environment variables in your assistant app's entry for the server. <code>modo-mcp setup</code> writes that entry; add an <code>env</code> value there.</p>
+  <div class="form">
+    <div class="r"><div><code>MODO_MCP_TOOLSETS</code></div><div><p>Which tools the assistant is offered. <code>all</code> by default. <code>readonly</code> lets it look but not change anything. Or name groups: <code>scene</code>, <code>discovery</code>, <code>edit</code>, <code>python</code>, <code>viewport</code>, <code>render</code>. A shorter list also helps the assistant choose.</p></div></div>
+    <div class="r"><div><code>MODO_MCP_INDEX</code></div><div><p>Where the index of your scripts lives. Default <code>~/.modo_mcp/index.json</code>.</p></div></div>
+    <div class="r"><div><code>MODO_MCP_MAX_CHARS</code></div><div><p>How long a single answer to the assistant may be. Default 40000; lower it for local models with small context windows.</p></div></div>
+    <div class="r"><div><code>MODO_MCP_WATCHDOG_S</code></div><div><p>Seconds without a reply before the server checks whether Modo has frozen. Default 20; 0 turns it off.</p></div></div>
+    <div class="r"><div><code>MODO_MCP_PORT</code></div><div><p>Not set by default: the server chooses among the running Modo instances. Set it to tie the server to one Modo, on that port (<code>mcpBridge.start port:</code> in Modo).</p></div></div>
+    <div class="r"><div><code>MODO_MCP_LEASE_S</code></div><div><p>Seconds a chat keeps its Modo while idle before another chat may take it. Default 600.</p></div></div>
+  </div>
+</section>
+
+<section id="issues" aria-labelledby="h-issues">
+  <h2 id="h-issues">Known issues</h2>
+  <h3>Occasional freezes with Python mesh operations</h3>
+  <p>If your scene contains mesh operations written in Python, for example the qkCableKit, Modo can freeze when the assistant opens or closes a scene, creates a new one, jumps in time, frames the viewport or deletes items. The cause is in Modo's Python integration: it keeps Python locked while such a command waits for the scene to update, and the mesh operation needs Python to finish. Most of the time it works; it's a race.</p>
+  <p>On macOS the server notices within about half a minute and tells the assistant that Modo has to be force-quit. It checks twice before saying so, because a long script can look like a freeze for a moment. Save before working on such scenes. The same commands from Modo's own menus are safe.</p>
+  <h3>“Modo quit unexpectedly” when quitting</h3>
+  <p>Many Modo users on macOS see this message every time they quit Modo. The cause is in Modo's Python integration: as soon as any kit looks at Modo's windows through PySide (to find the main window for its own dialog, say), Qt crashes while Modo shuts down, after everything is saved. The kit fixes this for all kits: when Modo quits, it detaches PySide from Modo's windows while Python still runs. This happens whenever the kit is installed, even if the bridge isn't running. To turn it off, create an empty file <code>~/.modo_mcp/qtfix.off</code>.</p>
+  <h3>Commands with special handling</h3>
+  <p><code>deformer.freeze</code>, <code>mesh.psubSubdiv</code> and <code>mesh.psubRenderSubdiv</code> have crashed Modo when run through the bridge. The assistant is asked to save first and confirm before it runs them. For the subdivision level it uses a safer way through the API instead.</p>
+  <p>Asking Modo 17.1 for details of a command that doesn't exist (<code>query commandservice command.username ? {name}</code> with an unknown name) crashes Modo. The bridge checks every such query against Modo's command list first and refuses it for unknown names, also inside scripts the assistant runs. The assistant's command lookup only ever asks about names that exist.</p>
+  <h3>Modo bugs the bridge works around</h3>
+  <p>Modo 17.1 has a number of bugs that trip up scripts. The bridge knows them: it uses a working way where there is one, and tells the assistant what went wrong and what to do instead when its code hits one. The full list, with the evidence for each, is part of the assistant's knowledge base. The most common:</p>
+  <ul>
+    <li>Listing a mesh's vertex maps through Modo's Python API fails on every mesh. The assistant gets a helper that does it another way.</li>
+    <li>Modo's Python reads text files as plain ASCII, so files with umlauts or other special characters fail to open. Scripts the assistant runs read and write UTF-8 instead.</li>
+    <li>Undo can't be triggered from a script. If the assistant needs a step undone, it asks you to press Cmd+Z (Ctrl+Z on Windows), or reverses the change itself.</li>
+    <li>Setting edge weights or hard edges through the API, and changing the subdivision level by command while a scene is being built, can crash Modo. The assistant is pointed to the safe commands and API calls.</li>
+    <li>Modelling tools ignore values set with <code>tool.attr</code> on 17.1, and the mesh reads wrong while a tool is still active. The assistant sets tool values with <code>tool.setAttr</code>, reads the mesh only after switching the tool off, and checks new points after an extrude, which can end up at the origin.</li>
+    <li>If you run a command in Modo while one of the assistant's steps is still running, your command can become part of that step, and undoing the step undoes it too. Leave Modo alone while the assistant is working.</li>
+    <li>Deleting items and then closing the scene in the same step crashes Modo 17.1, also without the bridge. The bridge refuses the close in that case; the assistant closes the scene in a separate step.</li>
+    <li>Octane's own error windows (for example after pasting a node with a wrong value type) can't be suppressed. They block Modo and the bridge until you close them.</li>
+  </ul>
+  <h3>After a crash</h3>
+  <p>Ask the assistant to look at the crash reports. On macOS it reads Modo's crash reports, tells a crash while quitting (harmless) from one during work, and names the operation that was running at that moment, if the bridge was running one. If Modo crashed while Python was running, the Python line that was executing is recorded as well, in <code>~/.modo_mcp/faulthandler.log</code>. To turn that recording off, create an empty file <code>~/.modo_mcp/faulthandler.off</code>.</p>
+  <h3>Long requests</h3>
+  <p>The assistant app gives up on a single request after about a minute, while Modo keeps working. So the bridge limits each request to 55 seconds, and the assistant splits long jobs into several steps. If a request runs out of time, the assistant is told whether it ran: one that never started is dropped and can be sent again, and one that is still running in Modo must not be sent again, or it would run twice.</p>
+  <h3>Smaller limitations</h3>
+  <ul>
+    <li>Screenshots have the size of the viewport; Modo 17.1 doesn't accept a size for them.</li>
+    <li>Rendering through the bridge is experimental.</li>
+    <li>How many undo steps one request takes hasn't been checked in every case. Save before large changes.</li>
+    <li>Tested on macOS; a user reports it running on Windows 11 without hangs. Two things differ on Windows: freezes are not recognised automatically (the check uses a macOS tool), so a frozen Modo shows up as a plain timeout; and if <code>modo-mcp setup</code> seems to have no effect, open the settings file from Claude Desktop itself (Settings, Developer, Edit Config) and add the entry from <code>modo-mcp setup --print</code>.</li>
+  </ul>
+</section>
+
+<section id="trouble" aria-labelledby="h-trouble">
+  <h2 id="h-trouble">Troubleshooting</h2>
+
+  <details>
+    <summary>The MCP button doesn't appear</summary>
+    <div><p>Restart Modo after installing, and delete an older version of the kit first. If they are still missing, the menu also opens with the command <code>attr.formPopover {mcpBridge_Popover:sheet}</code>, which you can bind to a key.</p></div>
+  </details>
+  <details>
+    <summary>"Port 15678 is already in use"</summary>
+    <div><p>Usually a Modo that didn't fully quit after a crash. In Terminal, <code>lsof -i :15678</code> shows which program holds the port. Or start on another port with <code>mcpBridge.start port:15679</code> and set <code>MODO_MCP_PORT</code> to match.</p></div>
+  </details>
+  <details>
+    <summary>The assistant app doesn't list the bridge, or reports "No executable file"</summary>
+    <div><p>Its settings are wrong. Run <code>modo-mcp setup</code> again from the environment the server is installed in; it fixes the path and a misplaced entry, with a backup. Then quit and reopen the app.</p></div>
+  </details>
+  <details>
+    <summary>"invalid or missing token"</summary>
+    <div><p>The server is older than the kit. Update the server with <code>pip install -e .</code> from the new download.</p></div>
+  </details>
+  <details>
+    <summary>The bridge stops answering</summary>
+    <div><p>Check Modo for an open dialog and close it. If Modo is frozen, see <a href="#issues">Known issues</a>: force-quit Modo, restart it, click Start, and use Show Recent Activity to see what was running.</p></div>
+  </details>
+  <details>
+    <summary>Status reports pump=manual</summary>
+    <div><p>Automatic processing isn't available on this Modo build. Requests only run when you click Process Queue Manually; binding <code>mcpBridge.pump</code> to a key helps.</p></div>
+  </details>
+  <details>
+    <summary>The assistant invents commands that don't exist</summary>
+    <div><p>Remind it to check with <code>modo_get_command_info</code> before running unfamiliar commands, and build the script index described in <a href="#setup">Setup</a>. Modelling tools such as bevel aren't commands: they run through <code>tool.set</code>, <code>tool.attr</code> and <code>tool.doApply</code>, which the bridge explains when asked.</p></div>
+  </details>
+</section>
+
+<section id="commands" aria-labelledby="h-commands">
+  <h2 id="h-commands">Commands</h2>
+  <p>Every menu entry is a Modo command, for hotkeys, scripts or the command line. In Modo's command list they appear under the category <code>mcpBridge</code>.</p>
+  <div class="form">
+    <div class="r"><div><code>mcpBridge.start</code></div><div><p>Starts the bridge. Optional: <code>port</code>, <code>token</code>, <code>announce</code>, <code>reload</code> (reload the kit's code without restarting Modo).</p></div></div>
+    <div class="r"><div><code>mcpBridge.stop</code></div><div><p>Stops the bridge.</p></div></div>
+    <div class="r"><div><code>mcpBridge.status</code></div><div><p>Writes the state to the event log.</p></div></div>
+    <div class="r"><div><code>mcpBridge.running</code></div><div><p>Starts or stops; <code>mcpBridge.running ?</code> asks whether it runs.</p></div></div>
+    <div class="r"><div><code>mcpBridge.announce</code></div><div><p>Switches event-log announcements on or off.</p></div></div>
+    <div class="r"><div><code>mcpBridge.autostart</code></div><div><p>Switches starting with Modo on or off; <code>mcpBridge.autostart ?</code> asks for the current setting.</p></div></div>
+    <div class="r"><div><code>mcpBridge.log</code></div><div><p>Writes recent activity to the event log; <code>count</code> sets how many entries.</p></div></div>
+    <div class="r"><div><code>mcpBridge.pump</code></div><div><p>Processes waiting requests by hand.</p></div></div>
+    <div class="r"><div><code>mcpBridge.openFolder</code></div><div><p>Opens <code>~/.modo_mcp</code>.</p></div></div>
+    <div class="r"><div><code>mcpBridge.menu</code></div><div><p>Opens the menu. This is the MCP button in the toolbar, which is orange while the bridge runs; <code>mcpBridge.menu ?</code> asks whether it does.</p></div></div>
+    <div class="r"><div><code>mcpBridge.help</code></div><div><p>Opens this page.</p></div></div>
+    <div class="r"><div><code>mcpBridge.exec</code>, <code>mcpBridge.execRead</code>, <code>mcpBridge.boot</code></div><div><p>Used by the bridge itself: to run requests, and at Modo's startup to honour Start with Modo. Not for direct use.</p></div></div>
+  </div>
+</section>
+
+<section id="files" aria-labelledby="h-files">
+  <h2 id="h-files">Files and privacy</h2>
+  <p>The bridge keeps its files in <code>~/.modo_mcp</code> in your home folder.</p>
+  <div class="form">
+    <div class="r"><div><code>bridge_token</code></div><div><p>The access key, created on first start. On macOS and Linux only your account can read it; on Windows it is protected by your user profile's access rights. Whoever can read it can control Modo, so keep it private and don't sync the folder to shared locations.</p></div></div>
+    <div class="r"><div><code>bridge.log</code></div><div><p>What the bridge ran and when, written before each operation so it survives a crash.</p></div></div>
+    <div class="r"><div><code>index.json</code></div><div><p>The script index. It contains code from your Modo installation and your kits, some of it by other authors, so don't share it.</p></div></div>
+    <div class="r"><div><code>announce.off</code></div><div><p>Present when event-log announcements are switched off.</p></div></div>
+    <div class="r"><div><code>autostart.on</code></div><div><p>Present when Start with Modo is switched on.</p></div></div>
+  </div>
+  <p>What the assistant app does with your scene data is up to the app and its provider; check their settings.</p>
+</section>
+
+<footer id="about">
+  <p>MCP Bridge for Modo, version 0.5.0. MIT licence. Contact: Leonard Billeke.</p>
+  <p>The scene and channel reading builds on ShaderTreeToUSD by Sylvain Bergeon. The menu follows the YT-Bridge kit's design. Undo of the assistant's own steps, the wait before screenshots and several Modo facts come from modo-tools by its contributors (MIT), a project built on this bridge.</p>
+  <p>Modo is a trademark of The Foundry Visionmongers Ltd. Claude is a trademark of Anthropic. This project is independent and not affiliated with either.</p>
+</footer>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var title = document.getElementById("explain-title");
+  var text = document.getElementById("explain-text");
+  var buttons = document.querySelectorAll(".modo button");
+  function show(button) {
+    for (var i = 0; i < buttons.length; i++) buttons[i].classList.remove("is-active");
+    button.classList.add("is-active");
+    title.textContent = button.getAttribute("data-t");
+    text.textContent = button.getAttribute("data-d");
+  }
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("mouseenter", function () { show(this); });
+    buttons[i].addEventListener("focus", function () { show(this); });
+    buttons[i].addEventListener("click", function () { show(this); });
+  }
+})();
+</script>
+</body>
+</html>

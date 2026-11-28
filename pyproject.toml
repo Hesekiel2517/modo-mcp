@@ -1,0 +1,25 @@
+[project]
+name = "modo-mcp"
+version = "0.5.0"
+description = "MCP server for controlling Foundry Modo through an in-app bridge kit"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Leonard Billeke" }]
+requires-python = ">=3.10"
+keywords = ["modo", "mcp", "3d", "llm", "foundry"]
+dependencies = ["mcp>=2.0"]
+
+[project.scripts]
+modo-mcp = "modo_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# The package lives in server/; it installs as plain `modo_mcp`. Non-Python
+# files inside it -- the bundled facts -- are included automatically.
+packages = ["server/modo_mcp"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["kit/mcp_bridge/dist", "tests/__pycache__"]
